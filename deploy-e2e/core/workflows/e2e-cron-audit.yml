@@ -1,0 +1,56 @@
+# e2e-cron-audit.yml — blackbox-mode CI lane: scheduled mobile + accessibility
+# audit of a LIVE site you don't (necessarily) own the code of.
+#
+# No PR gate is possible without the code, but the audit still catches:
+#   - new serious/critical WCAG 2.1 A/AA violations (axe-core)
+#   - mobile layout regressions (horizontal overflow, missing viewport meta,
+#     sub-16px inputs that make iOS zoom) on Chromium AND real WebKit
+#
+# Installed by the GATE stage. Tokens the stage renders:
+#   {{E2E_DIR}}    — where the suite lives (default: e2e)
+#   {{TARGET_URL}} — the live site to audit
+name: e2e-audit
+
+on:
+  schedule:
+    - cron: '17 6 * * 1-5' # weekday mornings — adjust freely
+  workflow_dispatch: {}
+
+jobs:
+  audit:
+    name: mobile + a11y audit ({{TARGET_URL}})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: '{{E2E_DIR}}/package-lock.json'
+
+      - name: Install e2e deps
+        working-directory: '{{E2E_DIR}}'
+        run: npm ci
+
+      - name: Install Playwright browsers
+        working-directory: '{{E2E_DIR}}'
+        run: npx playwright install --with-deps chromium webkit
+
+      - name: Audit the live site
+        working-directory: '{{E2E_DIR}}'
+        env:
+          TEST_BASE_URL: '{{TARGET_URL}}'
+        # Public surfaces only — protected specs skip themselves without a
+        # session, so running the full suite is safe; --project narrows to the
+        # two mobile engines where the audit value is.
+        run: npx playwright test --project=mobile --project=mobile-safari
+
+      - name: Upload audit report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: audit-report-${{ github.run_number }}
+          path: '{{E2E_DIR}}/playwright-report/'
+          retention-days: 30

@@ -1,0 +1,16 @@
+{
+  "name": "e2e-suite",
+  "private": true,
+  "description": "Mobile-first e2e + accessibility suite (deployed by e2e-kit)",
+  "scripts": {
+    "test": "playwright test",
+    "test:mobile": "playwright test --project=mobile --project=mobile-safari",
+    "test:desktop": "playwright test --project=chromium",
+    "report": "playwright show-report"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.10.1",
+    "@playwright/test": "^1.53.0",
+    "typescript": "^5.6.0"
+  }
+}
